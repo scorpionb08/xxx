@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulación — Banco de Preguntas</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface2: #1a1a26;
+  --border: #2a2a3a;
+  --text: #e8e8f0;
+  --text-muted: #8888aa;
+  --accent: #6c5ce7;
+  --accent-glow: rgba(108, 92, 231, 0.3);
+  --correct: #00b894;
+  --correct-bg: rgba(0, 184, 148, 0.1);
+  --correct-border: rgba(0, 184, 148, 0.4);
+  --wrong: #e17055;
+  --wrong-bg: rgba(225, 112, 85, 0.1);
+  --wrong-border: rgba(225, 112, 85, 0.4);
+  --radius: 12px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+.noise {
+  position: fixed; inset: 0; z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+.glow-orb {
+  position: fixed;
+  width: 400px; height: 400px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: -1;
+  top: -100px; right: -100px;
+  animation: float 8s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-30px, 30px); }
+}
+
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+header {
+  text-align: center;
+  padding: 40px 0 30px;
+}
+
+header h1 {
+  font-family: 'Space Mono', monospace;
+  font-size: 2rem;
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe, #fd79a8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+}
+
+header p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.stats-bar {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin: 20px 0 30px;
+  flex-wrap: wrap;
+}
+
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 20px;
+  text-align: center;
+  min-width: 100px;
+}
+
+.stat-value {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.stat-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.controls select, .controls button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.controls select:hover, .controls button:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.controls button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.progress-bar {
+  width: 100%;
+  height: 4px;
+  background: var(--surface2);
+  border-radius: 2px;
+  margin-bottom: 30px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), #a29bfe);
+  border-radius: 2px;
+  transition: width 0.5s ease;
+}
+
+.question-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 32px;
+  margin-bottom: 20px;
+  animation: slideIn 0.4s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.question-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), #a29bfe, #fd79a8);
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.q-number {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.8rem;
+  color: var(--accent);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.q-category {
+  display: inline-block;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  background: var(--surface2);
+  padding: 3px 10px;
+  border-radius: 20px;
+  margin-left: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.q-text {
+  font-size: 1.1rem;
+  font-weight: 500;
+  margin-bottom: 24px;
+  line-height: 1.7;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.option:hover:not(.disabled) {
+  border-color: var(--accent);
+  background: rgba(108, 92, 231, 0.05);
+  transform: translateX(4px);
+}
+
+.option-letter {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  width: 28px; height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.option-text {
+  font-size: 0.95rem;
+  padding-top: 3px;
+}
+
+.option.correct {
+  background: var(--correct-bg);
+  border-color: var(--correct-border);
+}
+
+.option.correct .option-letter {
+  background: var(--correct);
+  color: #fff;
+  border-color: var(--correct);
+}
+
+.option.wrong {
+  background: var(--wrong-bg);
+  border-color: var(--wrong-border);
+}
+
+.option.wrong .option-letter {
+  background: var(--wrong);
+  color: #fff;
+  border-color: var(--wrong);
+}
+
+.option.disabled {
+  cursor: default;
+}
+
+.feedback {
+  margin-top: 20px;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.feedback.correct {
+  background: var(--correct-bg);
+  border: 1px solid var(--correct-border);
+  color: var(--correct);
+}
+
+.feedback.wrong {
+  background: var(--wrong-bg);
+  border: 1px solid var(--wrong-border);
+  color: #e8e8f0;
+}
+
+.feedback .correct-answer {
+  color: var(--correct);
+  font-weight: 700;
+}
+
+.nav-buttons {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+
+.nav-btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 12px 28px;
+  border-radius: var(--radius);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.nav-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 20px var(--accent-glow);
+}
+
+.nav-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
+.shuffle-btn {
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.end-screen {
+  text-align: center;
+  padding: 60px 20px;
+  animation: slideIn 0.5s ease;
+}
+
+.end-screen .score-circle {
+  width: 160px; height: 160px;
+  border-radius: 50%;
+  border: 4px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 30px;
+  position: relative;
+}
+
+.end-screen .score-circle::after {
+  content: '';
+  position: absolute; inset: -8px;
+  border-radius: 50%;
+  border: 1px solid var(--accent-glow);
+}
+
+.score-big {
+  font-family: 'Space Mono', monospace;
+  font-size: 2.5rem;
+  font-weight: 700;
+}
+
+.score-label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.end-screen h2 {
+  font-family: 'Space Mono', monospace;
+  margin-bottom: 10px;
+}
+
+.end-screen p {
+  color: var(--text-muted);
+  margin-bottom: 30px;
+}
+
+.hidden { display: none !important; }
+
+@media (max-width: 600px) {
+  header h1 { font-size: 1.4rem; }
+  .question-card { padding: 20px; }
+  .q-text { font-size: 1rem; }
+  .stats-bar { gap: 8px; }
+  .stat { padding: 8px 14px; min-width: 80px; }
+  .stat-value { font-size: 1.1rem; }
+}
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="glow-orb"></div>
+
+<div class="container">
+  <header>
+    <h1>Simulación // Parcial</h1>
+    <p>Banco completo de preguntas para estudiar</p>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-value" id="correctCount">0</div>
+      <div class="stat-label">Correctas</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="wrongCount">0</div>
+      <div class="stat-label">Incorrectas</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="currentQ">1</div>
+      <div class="stat-label">Pregunta</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="totalQ">0</div>
+      <div class="stat-label">Total</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <select id="categoryFilter">
+      <option value="all">Todas las categorías</option>
+    </select>
+    <button class="shuffle-btn" onclick="shuffleQuestions()">⟳ Mezclar</button>
+    <button class="shuffle-btn" onclick="resetQuiz()">↺ Reiniciar</button>
+  </div>
+
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+  </div>
+
+  <div id="quizArea"></div>
+  <div id="endScreen" class="end-screen hidden"></div>
+</div>
+
+<script>
+const allQuestions = [
+  // ===== P2 (Parcial 2) =====
+  {
+    category: "P2 — Parcial 2",
+    question: "Según las especificaciones de un fabricante de bombillos, la vida útil presenta la siguiente función de densidad: f(x) = ke^{-x/2}. Para que f(x) sea una función de densidad válida, el valor de k debe ser:",
+    options: ["3", "2", "1/2", "1", "No se puede calcular"],
+    correct: 2,
+    explanation: "Para que f(x) sea válida, la integral de 0 a ∞ de ke^{-x/2} dx debe ser 1. Resolviendo: k × 2 = 1, por lo tanto k = 1/2."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "¿Qué representa la función de probabilidad acumulada de la distribución normal?",
+    options: [
+      "La probabilidad de que una variable aleatoria normal sea mayor que un valor específico.",
+      "La probabilidad de que una variable aleatoria normal tome un valor específico.",
+      "La probabilidad de que una variable aleatoria normal sea menor que un valor específico.",
+      "La probabilidad de que una variable aleatoria normal esté dentro de un intervalo específico."
+    ],
+    correct: 2,
+    explanation: "La función de distribución acumulada F(x) = P(X ≤ x), es decir, la probabilidad de que la variable sea menor o igual a un valor específico."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "Dado el conjunto de valores generados [1, 5, 7, 3, 1, 5, 2], ¿qué distribución es más probable que haya generado estos valores?",
+    options: ["Distribución exponencial", "Distribución normal", "Distribución uniforme discreta", "Distribución uniforme continua"],
+    correct: 2,
+    explanation: "Los valores son enteros dispersos sin un patrón exponencial o normal claro. La distribución uniforme discreta es la más probable ya que cada valor entero tiene igual probabilidad de ocurrir."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "El método de la transformada inversa:",
+    options: [
+      "Permite generar variables aleatorias con distribución normal",
+      "Permite generar variables aleatorias continuas o discretas",
+      "Ninguna de las otras opciones",
+      "Solamente se puede aplicar para generar variables aleatorias continuas",
+      "Solamente se puede aplicar para generar variables aleatorias discretas"
+    ],
+    correct: 1,
+    explanation: "El método de la transformada inversa es versátil y se puede aplicar tanto a distribuciones continuas (invirtiendo la CDF) como discretas (usando la CDF discreta)."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "El modelo de cola en el cual una entidad que llega es atendida de acuerdo a su orden de llegada sigue una política:",
+    options: ["FIFO (First in - First out)", "PR (Priority)", "STP (Shortest time processing)", "Aleatoria"],
+    correct: 0,
+    explanation: "FIFO = First In, First Out. El primero en llegar es el primero en ser atendido, que es exactamente el orden de llegada."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "El modelo de cola en el cual una entidad que llega de última es atendida de primera sigue una política:",
+    options: ["Aleatoria", "LIFO", "LILO", "FIFO"],
+    correct: 1,
+    explanation: "LIFO = Last In, First Out. El último en llegar es el primero en ser atendido, como una pila (stack)."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "En un instante específico de la simulación de un sistema con eventos discretos, ¿cómo se determina qué caso de simulación se debe abordar a continuación?",
+    options: [
+      "Se elige aleatoriamente entre los posibles casos de simulación.",
+      "Se busca el caso de simulación con menor duración estimada.",
+      "Se selecciona el caso de simulación con mayor prioridad definida previamente.",
+      "Se consulta la lista de sucesos que almacena los tiempos asociados a los próximos eventos."
+    ],
+    correct: 3,
+    explanation: "En simulación de eventos discretos, la lista de sucesos (event list) determina el próximo evento a procesar según los tiempos programados."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "El método del rechazo para la generación de variables aleatorias (v.a):",
+    options: [
+      "Genera tiempos asociados a un proceso de Poisson no homogéneo",
+      "Solamente funciona para variables aleatorias discretas",
+      "Requiere de una variable aleatoria auxiliar para proponer muestras",
+      "Rechaza algunas muestras de una variable aleatoria auxiliar con distribución de Poisson",
+      "No es aplicable a variables aleatorias discretas"
+    ],
+    correct: 2,
+    explanation: "El método del rechazo genera candidatos usando una distribución auxiliar (propuesta) y luego acepta o rechaza según un criterio de aceptación."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "Las siguientes distribuciones de probabilidad son distribuciones de variables discretas:",
+    options: ["Poisson y Triangular", "Normal y Cauchy", "Binomial y Poisson", "Exponencial y Geométrica"],
+    correct: 2,
+    explanation: "Binomial y Poisson son distribuciones discretas. La triangular, normal, Cauchy y exponencial son continuas. La geométrica es discreta pero la exponencial no."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "¿Cuál es la principal diferencia entre variables aleatorias discretas y continuas?",
+    options: [
+      "Las variables aleatorias discretas solo pueden tomar valores específicos, mientras que las variables continuas pueden tomar cualquier valor en un intervalo.",
+      "Las variables aleatorias discretas siguen una distribución normal, mientras que las variables aleatorias continuas siguen una distribución uniforme.",
+      "Las variables aleatorias discretas tienen una función de densidad de probabilidad, mientras que las variables aleatorias continuas tienen una función de masa de probabilidad.",
+      "Las variables aleatorias discretas se representan gráficamente como histogramas, mientras que las variables aleatorias continuas se representan gráficamente como líneas o curvas."
+    ],
+    correct: 0,
+    explanation: "La diferencia fundamental es que las discretas toman valores contables/específicos y las continuas pueden tomar cualquier valor dentro de un intervalo."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "¿Cuál es la principal diferencia entre un proceso de Poisson no homogéneo y uno homogéneo?",
+    options: [
+      "En un proceso de Poisson no homogéneo, la tasa esperada de llegada de eventos puede variar a lo largo del tiempo, mientras que en uno homogéneo, la tasa esperada es constante.",
+      "En un proceso de Poisson no homogéneo, la distribución en los tiempos entre llegada de eventos es exponencial, mientras que en uno homogéneo sigue la distribución uniforme continua.",
+      "En un proceso de Poisson no homogéneo, la distribución de probabilidad de los eventos es diferente, mientras que en uno no homogéneo, la distribución es la misma.",
+      "En un proceso de Poisson no homogéneo, la cantidad de eventos se mantiene siempre constante."
+    ],
+    correct: 0,
+    explanation: "La diferencia clave es que en el no homogéneo la tasa λ(t) varía con el tiempo, mientras que en el homogéneo λ es constante."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "Entre las siguientes opciones, ¿cuál NO es una técnica o estrategia utilizada para verificar la implementación de una simulación de un sistema con eventos discretos?",
+    options: [
+      "Predecir el comportamiento del sistema real dadas unas condiciones de operación.",
+      "Utilizar trazas para verificar la actualización de variables de estado del sistema.",
+      "Realizar pruebas de funcionamiento por módulo o función.",
+      "Diseñar de forma modular la simulación y utilizar un depurador (debugger)."
+    ],
+    correct: 0,
+    explanation: "Predecir el comportamiento del sistema real es parte de la VALIDACIÓN, no de la verificación. La verificación comprueba que el código funcione correctamente según el modelo conceptual."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "En el paradigma de programación de eventos discretos, ¿qué determina la cantidad de casos a ser abordados en una simulación?",
+    options: [
+      "El número y la secuencia de eventos que ocurren durante la simulación.",
+      "El tamaño del conjunto de datos de entrada.",
+      "La capacidad de procesamiento de la computadora utilizada.",
+      "Los tipos de eventos que se modelan en el sistema."
+    ],
+    correct: 3,
+    explanation: "Los tipos de eventos modelados determinan la cantidad de casos (rutinas de evento) que la simulación debe manejar."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "En una distribución normal con media m y desviación estándar sigma:",
+    options: [
+      "Más del 50% de los valores están a máximo un sigma de distancia de m",
+      "Menos del 10% de los valores están a más de un sigma alrededor de la media",
+      "Los valores que puede tomar un dato no pueden superar 1",
+      "Los valores que puede tomar un dato van de menos infinito a 0",
+      "Todos los datos se encuentran en el centro de la curva"
+    ],
+    correct: 0,
+    explanation: "Según la regla empírica, aproximadamente el 68% de los datos caen dentro de ±1σ de la media, lo cual es más del 50%."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "El estado del sistema corresponde a las variables que:",
+    options: [
+      "Conjunto de variables que resumen el estado final del sistema",
+      "Llevan la cuenta de cantidades de interés hasta el tiempo actual",
+      "Indican el estado del sistema en cualquier instante de tiempo t",
+      "Indican el instante actual del tiempo"
+    ],
+    correct: 2,
+    explanation: "Las variables de estado son aquellas que describen completamente el estado del sistema en cualquier instante de tiempo t."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "En el contexto de la simulación de sistemas basados en eventos discretos, ¿qué se entiende por variables contadoras?",
+    options: [
+      "Variables que almacenan cantidades de interés cuyo valor se va acumulando a lo largo de la simulación.",
+      "Variables que registran el tiempo de ocurrencia de cada evento durante la simulación.",
+      "Variables que controlan la secuencia de ejecución de eventos en la simulación.",
+      "Variables que almacenan la secuencia de eventos ocurridos durante la simulación."
+    ],
+    correct: 0,
+    explanation: "Las variables contadoras (estadísticas) acumulan cantidades de interés durante la simulación para calcular métricas al final."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "Es cierto acerca de la función de densidad de probabilidad f(x):",
+    options: [
+      "Corresponde a la integral de la función de distribución acumulativa",
+      "Solamente puede tomar valores en el rango [0,1]",
+      "Tiene que estar definida para los valores entre 0 e infinito",
+      "Corresponde a la derivada de la función de distribución acumulativa"
+    ],
+    correct: 3,
+    explanation: "La función de densidad f(x) es la derivada de la función de distribución acumulativa F(x). Es decir: f(x) = F'(x)."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "En el contexto de la simulación de sistemas basados en eventos discretos, ¿qué representan las variables de salida?",
+    options: [
+      "Las variables que registran el tiempo de ocurrencia de cada evento durante la simulación.",
+      "Las variables que controlan el flujo de ejecución de la simulación.",
+      "Las variables que capturan y registran los resultados o métricas de interés obtenidos al final de la simulación.",
+      "Las variables que almacenan la cantidad de eventos que han ocurrido durante la simulación."
+    ],
+    correct: 2,
+    explanation: "Las variables de salida capturan los resultados finales o métricas de interés de la simulación, como tiempos promedio de espera, utilización de servidores, etc."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "La variable aleatoria X está definida para el intervalo [0,100] y tiene asociada una función de distribución acumulativa F(x). Si sabemos que P(x>25)=0.85, F(25) es igual a:",
+    options: ["25", "0.15", "0", "No se puede saber, pues se ignora si X es continua o discreta", "Es necesario conocer la función de densidad para contestar"],
+    correct: 1,
+    explanation: "F(25) = P(X ≤ 25) = 1 - P(X > 25) = 1 - 0.85 = 0.15."
+  },
+  {
+    category: "P2 — Parcial 2",
+    question: "Si se dispone de un algoritmo que genera valores con distribución exponencial, ¿qué método se podría utilizar para generar valores que sigan una distribución gamma?",
+    options: ["Método de adelgazamiento", "Método de convolución", "Método del rechazo", "Método de la transformada inversa"],
+    correct: 1,
+    explanation: "La distribución Gamma con parámetro entero n es la suma de n exponenciales independientes. Por lo tanto, se usa el método de convolución (suma de exponenciales)."
+  },
+
+  // ===== Quiz análisis de datos simulados =====
+  {
+    category: "Análisis de datos simulados",
+    question: "¿Cómo se representa el nivel de confianza que se define para una estimación por intervalo?",
+    options: ["α", "valor-p", "1 - α", "β"],
+    correct: 2,
+    explanation: "El nivel de confianza se define como 1 - α, donde α es el nivel de significancia."
+  },
+  {
+    category: "Análisis de datos simulados",
+    question: "En el test chi cuadrado, ¿cuál de las siguientes afirmaciones es cierta acerca de los grados de libertad?",
+    options: [
+      "Los grados de libertad se calculan como el número de categorías (o intervalos definidos) más uno.",
+      "Los grados de libertad se calculan como el número de categorías (o intervalos definidos) menos uno.",
+      "Los grados de libertad se calculan como el número de categorías (o intervalos definidos).",
+      "Los grados de libertad se calculan como el número de observaciones en la muestra menos uno."
+    ],
+    correct: 1,
+    explanation: "En el test chi cuadrado, los grados de libertad = k - 1 - p, donde k es el número de intervalos y p los parámetros estimados. Como mínimo, es k - 1."
+  },
+  {
+    category: "Análisis de datos simulados",
+    question: "En el contexto del ajuste de distribuciones de probabilidad, ¿cuál de las siguientes afirmaciones es verdadera acerca del test chi cuadrado?",
+    options: [
+      "El test chi cuadrado compara la distribución teórica ajustada con los datos observados.",
+      "El test chi cuadrado se utiliza para determinar la media y la varianza de una distribución.",
+      "El test chi cuadrado requiere que los datos sean independientes y aleatoriamente muestreados.",
+      "El test chi cuadrado se utiliza para probar la normalidad de una distribución."
+    ],
+    correct: 0,
+    explanation: "El test chi cuadrado de bondad de ajuste compara las frecuencias observadas con las frecuencias esperadas según la distribución teórica propuesta."
+  },
+  {
+    category: "Análisis de datos simulados",
+    question: "Para definir un criterio de parada en experimentos de simulación en los cuales estoy interesado en la proporción de éxitos:",
+    options: [
+      "La varianza muestral de la proporción estimada no se puede calcular",
+      "En este caso solamente se puede utilizar un número fijo de iteraciones",
+      "Se realiza a partir del valor de proporción estimada y la cantidad de iteraciones",
+      "Se requiere aplicar el teorema de Chebychev y conocer la cantidad de iteraciones"
+    ],
+    correct: 2,
+    explanation: "Para proporciones, la varianza se estima como p̂(1-p̂)/n, lo que permite definir el criterio de parada basado en la proporción estimada y el número de iteraciones."
+  },
+
+  // ===== Quiz simulación eventos discretos =====
+  {
+    category: "Simulación eventos discretos",
+    question: "En una implementación que sigue un paradigma de simulación basada en eventos discretos:",
+    options: [
+      "La variable tiempo cambia solamente cuando se presenta un evento.",
+      "Las variables de estado del sistema solo cambian al final de la simulación.",
+      "La lista de sucesos contiene información de cómo se encuentra el sistema.",
+      "La variable tiempo cambia adicionando intervalos de tiempo fijos.",
+      "La lista de sucesos contiene todas las variables contadoras del sistema."
+    ],
+    correct: 0,
+    explanation: "En simulación de eventos discretos, el reloj de simulación salta de evento en evento, cambiando solo cuando ocurre un nuevo evento."
+  },
+  {
+    category: "Simulación eventos discretos",
+    question: "En un modelo de inventario, la siguiente es una variable de estado del sistema:",
+    options: [
+      "Umbral mínimo de inventario para realizar pedido",
+      "Costo de los pedidos",
+      "Unidades pendientes de recibir del proveedor",
+      "Tiempo que tarda el pedido en ser entregado",
+      "Capacidad máxima de inventario"
+    ],
+    correct: 2,
+    explanation: "Las unidades pendientes de recibir del proveedor es una variable que cambia con el tiempo y describe el estado actual del sistema. Las demás son parámetros fijos del modelo."
+  },
+  {
+    category: "Simulación eventos discretos",
+    question: "¿Cuál es la funcionalidad de la lista de sucesos en el paradigma de simulación basada en eventos discretos?",
+    options: [
+      "Almacena los valores que permiten conocer el estado del sistema.",
+      "Corresponde a un conjunto de valores que resumen el estado final del sistema.",
+      "Contiene los valores de tiempo en los cuáles sucederán los próximos eventos del sistema.",
+      "Almacena valores de los atributos y entidades de un sistema."
+    ],
+    correct: 2,
+    explanation: "La lista de sucesos (event list) contiene los tiempos futuros en que están programados los próximos eventos del sistema."
+  },
+  {
+    category: "Simulación eventos discretos",
+    question: "El modelo de cola en el cual una entidad que llega es atendida de acuerdo a su orden de llegada sigue una política:",
+    options: ["FIFO (First in - First out)", "Aleatoria", "STP (Shortest time processing)", "PR (Priority)"],
+    correct: 0,
+    explanation: "FIFO = First In, First Out. El primero en llegar es el primero en ser atendido."
+  },
+
+  // ===== Quiz generación variables aleatorias =====
+  {
+    category: "Generación variables aleatorias",
+    question: "El método del rechazo para la generación de variables aleatorias (v.a):",
+    options: [
+      "Solamente funciona para variables aleatorias discretas",
+      "Rechaza algunas muestras de un proceso de Poisson homogéneo",
+      "No es aplicable a variables aleatorias discretas",
+      "Genera tiempos asociados a un proceso de Poisson no homogéneo",
+      "Requiere de una variable aleatoria auxiliar para proponer muestras"
+    ],
+    correct: 4,
+    explanation: "El método del rechazo necesita una distribución auxiliar (propuesta) para generar candidatos que luego se aceptan o rechazan."
+  },
+  {
+    category: "Generación variables aleatorias",
+    question: "La función lambda en un proceso de Poisson no homogéneo:",
+    options: [
+      "Corresponde a la función de probabilidad del proceso de Poisson.",
+      "Corresponde a la distribución de probabilidad de los tiempos de los eventos.",
+      "No afecta la cantidad de eventos a lo largo de todo el tiempo t.",
+      "Está asociada a la frecuencia de eventos en un intervalo de tiempo específico.",
+      "Se define siempre para que sea continua en todo tiempo t."
+    ],
+    correct: 3,
+    explanation: "En un proceso de Poisson no homogéneo, λ(t) es la tasa de intensidad que define la frecuencia de eventos en cada instante t específico."
+  },
+  {
+    category: "Generación variables aleatorias",
+    question: "El método de la transformada inversa (quiz GVA):",
+    options: [
+      "Ninguna de las otras opciones",
+      "Permite generar variables aleatorias continuas o discretas",
+      "Solamente se puede aplicar para generar variables aleatorias continuas",
+      "Solamente se puede aplicar para generar variables aleatorias discretas",
+      "Permite generar variables aleatorias con distribución normal"
+    ],
+    correct: 1,
+    explanation: "El método de la transformada inversa funciona tanto para distribuciones continuas como discretas."
+  },
+  {
+    category: "Generación variables aleatorias",
+    question: "Es cierto acerca de la función de densidad de probabilidad f(x) (quiz GVA):",
+    options: [
+      "Corresponde a la derivada de la función de distribución acumulativa",
+      "Tiene que estar definida para los valores entre 0 e infinito",
+      "Solamente puede tomar valores en el rango [0,1]",
+      "Corresponde a la integral de la función de distribución acumulativa"
+    ],
+    correct: 0,
+    explanation: "f(x) = dF(x)/dx. La función de densidad es la derivada de la función de distribución acumulativa."
+  },
+
+  // ===== Quiz unidad 2 =====
+  {
+    category: "Unidad 2 — Números pseudoaleatorios",
+    question: "Las siguientes propiedades caracterizan un buen algoritmo de generación de números pseudoaleatorio:",
+    options: ["Uniformidad e independencia", "Independencia y correlación", "Coherencia y uniformidad", "Uniformidad y frecuencia"],
+    correct: 0,
+    explanation: "Un buen generador de números pseudoaleatorios debe producir números uniformemente distribuidos e independientes entre sí."
+  },
+  {
+    category: "Unidad 2 — Números pseudoaleatorios",
+    question: "El siguiente test estadístico permite evaluar la independencia de una secuencia de números:",
+    options: ["Test de autocorrelación", "Test t-student", "Test de Kolmogorov-Smirnov", "Test de Chi cuadrado"],
+    correct: 0,
+    explanation: "El test de autocorrelación evalúa si existe dependencia (correlación) entre elementos de la secuencia a diferentes rezagos."
+  },
+  {
+    category: "Unidad 2 — Números pseudoaleatorios",
+    question: "El test Chi cuadrado:",
+    options: [
+      "No requiere un número de muestras mayor a 30",
+      "No requiere que se defina un valor de significancia para llevarse a cabo",
+      "Se basa en el estimador D que se calcula con la distribución acumulativa empírica",
+      "Requiere la definición de un conjunto de intervalos de igual tamaño sobre el rango [0-1]"
+    ],
+    correct: 3,
+    explanation: "El test Chi cuadrado divide el rango [0,1] en intervalos de igual tamaño y compara las frecuencias observadas con las esperadas."
+  },
+  {
+    category: "Unidad 2 — Números pseudoaleatorios",
+    question: "El test estadístico de Kolmogorov-Smirnov:",
+    options: [
+      "Requiere un número de muestras mayor a 50 para evaluar la uniformidad de una secuencia de números",
+      "No se puede aplicar en secuencias que no satisfagan la propiedad de independencia",
+      "Es un test no paramétrico para evaluar uniformidad de una secuencia de números",
+      "Permite evaluar la independencia de una secuencia de números"
+    ],
+    correct: 2,
+    explanation: "K-S es un test no paramétrico que compara la distribución empírica con la teórica para evaluar si los datos siguen una distribución uniforme (u otra)."
+  },
+
+  // ===== Quiz unidad 1 =====
+  {
+    category: "Unidad 1 — Conceptos básicos",
+    question: "La documentación de un estudio de simulación:",
+    options: [
+      "Incluye la documentación de la implementación, y la historia de las decisiones tomadas durante el estudio.",
+      "No incluye un recuento cronológico de lo acontecido en el estudio de simulación.",
+      "Corresponde a la generación de la documentación de la implementación.",
+      "Se realiza únicamente al finalizar el estudio de simulación."
+    ],
+    correct: 0,
+    explanation: "La documentación abarca tanto la implementación técnica como el registro histórico de todas las decisiones tomadas durante el estudio."
+  },
+  {
+    category: "Unidad 1 — Conceptos básicos",
+    question: "En un sistema continuo las variables se caracterizan por ser:",
+    options: ["Variables asociadas a eventos", "Variables discretas", "Variables físicas", "Variables continuas"],
+    correct: 3,
+    explanation: "En un sistema continuo, las variables de estado cambian de forma continua en el tiempo."
+  },
+  {
+    category: "Unidad 1 — Conceptos básicos",
+    question: "NO es un factor desencadenante de correlaciones espurias:",
+    options: ["Tratamiento inadecuado de los datos", "El azar", "Las relaciones causales", "Variable oculta"],
+    correct: 2,
+    explanation: "Las relaciones causales producen correlaciones reales, no espurias. Las correlaciones espurias surgen por azar, variables ocultas o tratamiento inadecuado de datos."
+  },
+  {
+    category: "Unidad 1 — Conceptos básicos",
+    question: "Un sistema se define como:",
+    options: [
+      "Colección de entidades que interactúan entre sí para conseguir un propósito.",
+      "Ninguna de las otras opciones.",
+      "Conjunto de propiedades que describen la evolución de las variables.",
+      "Colección de variables que cuantifican diferentes elementos de interés."
+    ],
+    correct: 0,
+    explanation: "Un sistema es un conjunto de entidades interrelacionadas que trabajan juntas para alcanzar un objetivo común."
+  },
+
+  // ===== Parcial 1 =====
+  {
+    category: "Parcial 1",
+    question: "Los algoritmos de generación de números pseudoaleatorios:",
+    options: [
+      "No se pueden describir algorítmicamente",
+      "Generan secuencias de números con un periodo infinito",
+      "Se basan en fenómenos físicos como el ruido atmosférico",
+      "Generan secuencias en apariencia aleatoria con periodos finitos"
+    ],
+    correct: 3,
+    explanation: "Los generadores pseudoaleatorios son algoritmos deterministas que producen secuencias que parecen aleatorias pero tienen un periodo finito después del cual se repiten."
+  },
+  {
+    category: "Parcial 1",
+    question: "La simulación a diferencia del reconocimiento de patrones:",
+    options: [
+      "Se basa en la identificación de correlaciones",
+      "Es susceptible a las correlaciones espurias",
+      "Se basa en la identificación de relaciones causales",
+      "Está inherentemente basada en los datos"
+    ],
+    correct: 2,
+    explanation: "La simulación se basa en modelar relaciones causales del sistema, mientras que el reconocimiento de patrones se basa en correlaciones en los datos."
+  },
+  {
+    category: "Parcial 1",
+    question: "La siguiente podría ser una variable de estado de una central de llamadas:",
+    options: ["Horario de atención", "Nombre de la operadora", "Número de operadores disponibles", "Costo fijo por minuto de una llamada"],
+    correct: 2,
+    explanation: "El número de operadores disponibles cambia dinámicamente con el tiempo (cuando se ocupan o liberan), por lo que es una variable de estado."
+  },
+  {
+    category: "Parcial 1",
+    question: "Es una característica asociada a la técnica de simulación:",
+    options: [
+      "Imita la operación de un proceso real en sistemas reales a menor escala",
+      "Requiere de la generación de una historia artificial de un sistema para extraer inferencias",
+      "Realiza cálculos de probabilidad para las variables del sistema basada en teoría de combinatoria",
+      "Plantea relaciones del sistema y encuentra su comportamiento de forma analítica"
+    ],
+    correct: 1,
+    explanation: "La simulación genera una historia artificial del sistema (ejecutando el modelo) para poder extraer inferencias sobre su comportamiento."
+  },
+  {
+    category: "Parcial 1",
+    question: "En un sistema continuo, las relaciones entre variables están especificadas por:",
+    options: ["Autómatas", "Operaciones lógicas", "Ecuaciones diferenciales", "Sistema de eventos discretos"],
+    correct: 2,
+    explanation: "En sistemas continuos, las relaciones entre variables se expresan mediante ecuaciones diferenciales que describen cómo cambian las variables en el tiempo."
+  },
+  {
+    category: "Parcial 1",
+    question: "El siguiente sería un evento en una estación de buses:",
+    options: ["Llegada de bus", "Horario de operación", "Acondicionamiento del bus", "Reparación de bus"],
+    correct: 0,
+    explanation: "Un evento es una ocurrencia instantánea que cambia el estado del sistema. La llegada de un bus es un evento instantáneo que modifica el estado de la estación."
+  },
+  {
+    category: "Parcial 1",
+    question: "La siguiente afirmación sobre la formulación del problema en un estudio de simulación es verdadera:",
+    options: [
+      "Es el paso final de un estudio de simulación",
+      "Solo se puede realizar una vez durante el estudio de simulación",
+      "Es el paso inicial de un estudio de simulación",
+      "No es necesario para algunos estudios de simulación"
+    ],
+    correct: 2,
+    explanation: "La formulación del problema es siempre el primer paso en cualquier estudio de simulación."
+  },
+  {
+    category: "Parcial 1",
+    question: "La verificación de un modelo de simulación:",
+    options: [
+      "Analiza los resultados de experimentos sobre el modelo",
+      "Contrasta el modelo implementado con el sistema real",
+      "Ejecuta experimentos sobre el modelo con situaciones alternativas",
+      "Contrasta el modelo implementado con el modelo conceptualizado"
+    ],
+    correct: 3,
+    explanation: "La verificación comprueba que el modelo computacional (implementado) corresponde correctamente al modelo conceptual. La validación compara con el sistema real."
+  },
+  {
+    category: "Parcial 1",
+    question: "Es un buen algoritmo de generación de números pseudoaleatorios con distribución uniforme:",
+    options: ["Método congruencial lineal", "Método de transformada inversa", "Método de cuadrados medios", "Método Monte Carlo"],
+    correct: 0,
+    explanation: "El método congruencial lineal es el algoritmo estándar para generar números pseudoaleatorios uniformes. La transformada inversa genera otras distribuciones a partir de uniformes."
+  },
+  {
+    category: "Parcial 1",
+    question: "La siguiente es una limitación del modelo de simulación:",
+    options: [
+      "Existen razones éticas que me impiden realizar experimentos con el sistema real",
+      "La simulación no permite caracterizar el comportamiento de sistemas complejos",
+      "Es difícil conocer la precisión de los resultados de simulación en situaciones nuevas",
+      "No se pueden estudiar sistemas dinámicos"
+    ],
+    correct: 2,
+    explanation: "Una limitación real de la simulación es la dificultad para determinar qué tan precisos son los resultados cuando se extrapolan a situaciones no probadas."
+  },
+  {
+    category: "Parcial 1",
+    question: "En la siguiente situación NO se debe usar la técnica de simulación:",
+    options: [
+      "Quiero identificar los elementos más importantes de un sistema complejo",
+      "Necesito verificar la solución analítica que he encontrado",
+      "Necesito evaluar diferentes estrategias para un sistema",
+      "El problema tiene una solución analítica o lógica relativamente sencilla"
+    ],
+    correct: 3,
+    explanation: "Si el problema tiene una solución analítica sencilla, es mejor resolverlo analíticamente. La simulación se justifica cuando no hay solución analítica o es muy compleja."
+  },
+  {
+    category: "Parcial 1",
+    question: "En el diseño experimental:",
+    options: [
+      "Se determina qué alternativas se van a evaluar en el estudio de simulación.",
+      "Se formulan los objetivos del estudio de simulación.",
+      "Se ajusta el comportamiento del modelo para que siga el comportamiento de datos recolectados.",
+      "Se recolectan los resultados finales del estudio de simulación."
+    ],
+    correct: 0,
+    explanation: "El diseño experimental define qué escenarios y alternativas se evaluarán durante los experimentos de simulación."
+  },
+  {
+    category: "Parcial 1",
+    question: "En un sistema orientado a eventos discretos:",
+    options: [
+      "El tiempo es una variable discreta",
+      "Las variables de estado del sistema no cambian",
+      "Las variables de estado del sistema cambia de forma continua",
+      "El tiempo es una variable continua"
+    ],
+    correct: 3,
+    explanation: "En un sistema de eventos discretos, el tiempo es continuo (puede tomar cualquier valor), pero las variables de estado solo cambian en instantes discretos (cuando ocurren eventos)."
+  },
+  {
+    category: "Parcial 1",
+    question: "Un modelo de tipo determinista:",
+    options: [
+      "Se puede realizar únicamente para modelar sistemas continuos",
+      "Se caracteriza por tener un solo resultado posibles dadas las mismas entradas",
+      "Tiene un conjunto infinito de estados",
+      "Se caracteriza por tener varios resultados posibles dadas las mismas entradas"
+    ],
+    correct: 1,
+    explanation: "Un modelo determinista siempre produce el mismo resultado con las mismas entradas, a diferencia de un modelo estocástico que tiene variabilidad aleatoria."
+  },
+  {
+    category: "Parcial 1",
+    question: "Un evento se caracteriza por:",
+    options: [
+      "Corresponde a cualquier suceso que le ocurra a una entidad en el sistema",
+      "Son variables exógenas del sistema",
+      "Representa un intervalo de tiempo definido en el cual se realiza un proceso",
+      "Ser una ocurrencia instantánea que cambia el estado de un sistema"
+    ],
+    correct: 3,
+    explanation: "Un evento es un suceso instantáneo que provoca un cambio en el estado del sistema."
+  },
+  {
+    category: "Parcial 1",
+    question: "La simulación Monte Carlo se caracteriza por:",
+    options: [
+      "Ser un método determinístico para obtener cantidades de interés",
+      "Usar variables de tipo discreta para aproximar un área",
+      "Se basa en el muestreo aleatorio repetido para obtener resultados numéricos",
+      "Solamente es aplicable a sistemas estocásticos"
+    ],
+    correct: 2,
+    explanation: "Monte Carlo usa muestreo aleatorio repetido para obtener estimaciones numéricas de cantidades de interés."
+  },
+
+  // ===== Banco teórico adicional =====
+  {
+    category: "Banco teórico P1",
+    question: "La validación de un modelo de simulación:",
+    options: [
+      "Ejecuta experimentos sobre el modelo con situaciones alternativas",
+      "Analiza los resultados de experimentos sobre el modelo",
+      "Contrasta el modelo implementado con el modelo conceptualizado",
+      "Contrasta el modelo implementado con el sistema real"
+    ],
+    correct: 3,
+    explanation: "La validación compara el modelo con el sistema real para ver si lo representa adecuadamente. La verificación compara con el modelo conceptual."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "La siguiente es una característica de la función de distribución acumulativa F(x):",
+    options: [
+      "El área bajo la curva de la función F(x) debe ser igual a 1",
+      "F(x) solamente existe para variables aleatorias discretas",
+      "F(x) es una función monotona no decreciente definida en el intervalo [0,1]",
+      "F(x) solamente existe para variables aleatorias continuas"
+    ],
+    correct: 2,
+    explanation: "La CDF F(x) es una función monótona no decreciente que va de 0 a 1. Existe tanto para variables discretas como continuas."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "¿Qué distribución de probabilidad es útil para determinar la probabilidad de ocurrencia de k casos favorables en una muestra?",
+    options: ["Distribución binomial", "Distribución Poisson", "Distribución Normal", "Distribución de Pareto"],
+    correct: 0,
+    explanation: "La distribución binomial modela el número de éxitos (k casos favorables) en n ensayos independientes con probabilidad constante de éxito."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "Es cierto para el intervalo de tiempo entre eventos asociados a los procesos de Poisson homogéneos:",
+    options: [
+      "Es una variable aleatoria con distribución de Poisson",
+      "Es una variable aleatoria con distribución normal",
+      "Es una variable aleatoria con distribución uniforme",
+      "Es una variable aleatoria con distribución exponencial",
+      "Ninguna de las otras opciones"
+    ],
+    correct: 3,
+    explanation: "En un proceso de Poisson homogéneo, los tiempos entre eventos siguen una distribución exponencial con parámetro λ."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "El método Box Müller es un método de generación de variables aleatorias (v.a) que:",
+    options: [
+      "Genera cualquier tipo de v.a discretas",
+      "Genera cualquier tipo de v.a continuas",
+      "Genera cualquier tipo de distribución de probabilidad",
+      "Genera v.a con distribución de Cauchy",
+      "Genera v.a con distribución de probabilidad normal"
+    ],
+    correct: 4,
+    explanation: "El método de Box-Müller está diseñado específicamente para generar variables aleatorias con distribución normal estándar a partir de uniformes."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "El número de eventos asociados a los procesos de Poisson homogéneos:",
+    options: [
+      "Es una variable aleatoria continua con distribución de Poisson",
+      "Es una variable aleatoria con distribución exponencial",
+      "Es una variable aleatoria con distribución uniforme",
+      "Es una variable aleatoria con distribución normal",
+      "Es una variable aleatoria discreta con distribución de Poisson"
+    ],
+    correct: 4,
+    explanation: "El número de eventos en un intervalo de tiempo en un proceso de Poisson sigue una distribución de Poisson (discreta)."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "El siguiente método está diseñado para generar *únicamente* variables aleatorias con distribución normal/lognormal:",
+    options: ["Método del rechazo", "Método de Box Muller", "Método de alias", "Método de inversión", "Método de composición"],
+    correct: 1,
+    explanation: "Box-Müller es un método especializado exclusivamente para generar variables normales (y por extensión, lognormales)."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "Es cierto para el método de inversión:",
+    options: [
+      "Requiere de una variable aleatoria auxiliar para proponer muestras",
+      "Genera tiempos asociados a un proceso de Poisson no homogéneo",
+      "Utiliza la inversa de la función acumulativa de una distribución de probabilidad",
+      "No es aplicable a variables aleatorias discretas",
+      "Solamente funciona para variables aleatorias discretas"
+    ],
+    correct: 2,
+    explanation: "El método de inversión genera variables aleatorias aplicando la función inversa de la CDF (F⁻¹) a un número uniforme U~[0,1]."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "Para generar los tiempos de eventos asociados a un proceso de Poisson no homogéneo:",
+    options: [
+      "Ninguna de las otras opciones",
+      "Se rechazan algunos eventos de un proceso de Poisson homogéneo",
+      "Se rechazan algunos eventos mediante el método del rechazo",
+      "Se utiliza el método de Box Muller",
+      "Se utiliza el método de inversión"
+    ],
+    correct: 1,
+    explanation: "Para generar un proceso de Poisson no homogéneo se usa el método de adelgazamiento (thinning): se genera un proceso homogéneo con tasa máxima λ* y se rechazan eventos con probabilidad 1 - λ(t)/λ*."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "El método del rechazo para la generación de variables aleatorias (v.a) — banco teórico:",
+    options: [
+      "Genera tiempos asociados a un proceso de Poisson no homogéneo",
+      "Rechaza algunas muestras de un proceso de Poisson homogéneo",
+      "Solamente funciona para variables aleatorias discretas",
+      "No es aplicable a variables aleatorias discretas",
+      "Requiere de una variable aleatoria auxiliar para proponer muestras"
+    ],
+    correct: 4,
+    explanation: "El método del rechazo utiliza una distribución auxiliar (propuesta/envolvente) para generar candidatos que luego acepta o rechaza."
+  },
+  {
+    category: "Banco teórico P1",
+    question: "El método de inversión (banco teórico):",
+    options: [
+      "Permite generar variables aleatorias con distribución normal",
+      "Solamente se puede aplicar para generar variables aleatorias discretas",
+      "Ninguna de las otras opciones",
+      "Solamente se puede aplicar para generar variables aleatorias continuas",
+      "Permite generar variables aleatorias continuas o discretas"
+    ],
+    correct: 4,
+    explanation: "El método de inversión es general y se aplica tanto a distribuciones continuas como discretas."
+  }
+];
+
+let questions = [...allQuestions];
+let currentIndex = 0;
+let correctTotal = 0;
+let wrongTotal = 0;
+let answered = new Set();
+
+const categories = [...new Set(allQuestions.map(q => q.category))];
+const filterEl = document.getElementById('categoryFilter');
+categories.forEach(c => {
+  const opt = document.createElement('option');
+  opt.value = c;
+  opt.textContent = c;
+  filterEl.appendChild(opt);
+});
+
+filterEl.addEventListener('change', () => {
+  const val = filterEl.value;
+  questions = val === 'all' ? [...allQuestions] : allQuestions.filter(q => q.category === val);
+  resetQuiz();
+});
+
+function shuffleQuestions() {
+  for (let i = questions.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [questions[i], questions[j]] = [questions[j], questions[i]];
+  }
+  resetQuiz();
+}
+
+function resetQuiz() {
+  currentIndex = 0;
+  correctTotal = 0;
+  wrongTotal = 0;
+  answered = new Set();
+  document.getElementById('endScreen').classList.add('hidden');
+  updateStats();
+  renderQuestion();
+}
+
+function updateStats() {
+  document.getElementById('correctCount').textContent = correctTotal;
+  document.getElementById('wrongCount').textContent = wrongTotal;
+  document.getElementById('currentQ').textContent = Math.min(currentIndex + 1, questions.length);
+  document.getElementById('totalQ').textContent = questions.length;
+  const pct = questions.length > 0 ? ((currentIndex) / questions.length) * 100 : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+function renderQuestion() {
+  if (currentIndex >= questions.length) {
+    showEnd();
+    return;
+  }
+  const q = questions[currentIndex];
+  const area = document.getElementById('quizArea');
+  const letters = ['A', 'B', 'C', 'D', 'E'];
+
+  area.innerHTML = `
+    <div class="question-card">
+      <div class="q-number">Pregunta ${currentIndex + 1} de ${questions.length}
+        <span class="q-category">${q.category}</span>
+      </div>
+      <div class="q-text">${q.question}</div>
+      <div class="options">
+        ${q.options.map((opt, i) => `
+          <div class="option" onclick="selectAnswer(${i})" id="opt-${i}">
+            <span class="option-letter">${letters[i]}</span>
+            <span class="option-text">${opt}</span>
+          </div>
+        `).join('')}
+      </div>
+      <div id="feedback"></div>
+      <div class="nav-buttons">
+        <button class="nav-btn shuffle-btn" onclick="prevQuestion()" ${currentIndex === 0 ? 'disabled' : ''}>← Anterior</button>
+        <button class="nav-btn" onclick="nextQuestion()" id="nextBtn" style="display:none">Siguiente →</button>
+      </div>
+    </div>
+  `;
+  updateStats();
+}
+
+function selectAnswer(idx) {
+  if (answered.has(currentIndex)) return;
+  answered.add(currentIndex);
+
+  const q = questions[currentIndex];
+  const options = document.querySelectorAll('.option');
+  options.forEach(o => o.classList.add('disabled'));
+
+  if (idx === q.correct) {
+    correctTotal++;
+    document.getElementById(`opt-${idx}`).classList.add('correct');
+    document.getElementById('feedback').innerHTML = `
+      <div class="feedback correct">
+        ✅ <strong>¡Correcto!</strong><br>${q.explanation}
+      </div>`;
+  } else {
+    wrongTotal++;
+    document.getElementById(`opt-${idx}`).classList.add('wrong');
+    document.getElementById(`opt-${q.correct}`).classList.add('correct');
+    const letters = ['A', 'B', 'C', 'D', 'E'];
+    document.getElementById('feedback').innerHTML = `
+      <div class="feedback wrong">
+        ❌ <strong>Incorrecto.</strong> La respuesta correcta es: <span class="correct-answer">${letters[q.correct]}. ${q.options[q.correct]}</span><br><br>${q.explanation}
+      </div>`;
+  }
+  updateStats();
+  document.getElementById('nextBtn').style.display = 'inline-block';
+}
+
+function nextQuestion() {
+  currentIndex++;
+  renderQuestion();
+}
+
+function prevQuestion() {
+  if (currentIndex > 0) {
+    currentIndex--;
+    renderQuestion();
+  }
+}
+
+function showEnd() {
+  const total = correctTotal + wrongTotal;
+  const pct = total > 0 ? Math.round((correctTotal / total) * 100) : 0;
+  document.getElementById('quizArea').innerHTML = '';
+  document.getElementById('progressFill').style.width = '100%';
+
+  let msg = '';
+  if (pct >= 90) msg = '¡Excelente! Estás muy bien preparado 🔥';
+  else if (pct >= 70) msg = '¡Muy bien! Repasa los temas que fallaste 💪';
+  else if (pct >= 50) msg = 'Vas por buen camino, pero necesitas repasar más 📚';
+  else msg = 'Necesitas estudiar más. ¡No te rindas! 📖';
+
+  const endEl = document.getElementById('endScreen');
+  endEl.classList.remove('hidden');
+  endEl.innerHTML = `
+    <div class="score-circle">
+      <div class="score-big">${pct}%</div>
+      <div class="score-label">${correctTotal}/${total}</div>
+    </div>
+    <h2>${msg}</h2>
+    <p>Correctas: ${correctTotal} | Incorrectas: ${wrongTotal}</p>
+    <button class="nav-btn" onclick="resetQuiz()" style="margin: 8px">↺ Reiniciar todo</button>
+    <button class="nav-btn shuffle-btn" onclick="shuffleQuestions()" style="margin: 8px">⟳ Mezclar y repetir</button>
+  `;
+}
+
+// Init
+renderQuestion();
+</script>
+</body>
+</html>
